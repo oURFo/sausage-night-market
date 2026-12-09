@@ -164,18 +164,24 @@ function updateGrill(elapsed) {
   else renderGrill();
 }
 
-function rollHand() {
-  while (true) {
-    const faces = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 6));
-    const [a, b, c, d] = [...faces].sort((x, y) => x - y);
-    if (a === d) return { faces, score: Infinity };
-    if (a === b && b < c && c < d) return { faces, score: c + d };
-    if (a < b && b === c && c < d) return { faces, score: a + d };
-    if (a < b && b < c && c === d) return { faces, score: a + b };
-  }
+function scoreHand(faces) {
+  const [a, b, c, d] = [...faces].sort((x, y) => x - y);
+  if (a === d) return { faces, score: Infinity };
+  if (a === b && b < c && c < d) return { faces, score: c + d };
+  if (a < b && b === c && c < d) return { faces, score: a + d };
+  if (a < b && b < c && c === d) return { faces, score: a + b };
+  return null;
 }
 
-const faceAngles = [[0, 0], [0, -90], [-90, 0], [90, 0], [0, 90], [0, 180]];
+function rollHand() {
+  let hand;
+  do {
+    hand = scoreHand(Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 6)));
+  } while (!hand);
+  return hand;
+}
+
+const faceNormals = [[0, 0, 1], [1, 0, 0], [0, -1, 0], [0, 1, 0], [-1, 0, 0], [0, 0, -1]];
 const facePositions = [
   "rotateY(0deg)", "rotateY(90deg)", "rotateX(90deg)",
   "rotateX(-90deg)", "rotateY(-90deg)", "rotateY(180deg)",
@@ -212,7 +218,7 @@ function makeRollingDice() {
     return {
       slot, cube, x: .36 * Math.cos(angle), y: .36 * Math.sin(angle),
       vx: speed * Math.cos(heading), vy: speed * Math.sin(heading),
-      pitch: Math.random() * 360, roll: Math.random() * 360, yaw: Math.random() * 360,
+      orientation: randomOrientation(),
     };
   });
 }
@@ -251,19 +257,69 @@ function bounceOffRim(die, limit) {
   die.vy -= 1.82 * outward * ny;
 }
 
+function randomOrientation() {
+  const height = Math.random();
+  const first = Math.random() * Math.PI * 2;
+  const second = Math.random() * Math.PI * 2;
+  return [Math.sqrt(1 - height) * Math.sin(first), Math.sqrt(1 - height) * Math.cos(first),
+    Math.sqrt(height) * Math.sin(second), Math.sqrt(height) * Math.cos(second)];
+}
+
+function multiplyRotation([x, y, z, w], [a, b, c, d]) {
+  return [
+    w * a + x * d + y * c - z * b,
+    w * b - x * c + y * d + z * a,
+    w * c + x * b - y * a + z * d,
+    w * d - x * a - y * b - z * c,
+  ];
+}
+
+function rotationMatrix([x, y, z, w]) {
+  return [
+    1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y), 0,
+    2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x), 0,
+    2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y), 0,
+    0, 0, 0, 1,
+  ];
+}
+
 function paintDie(die) {
   die.slot.style.left = (50 + die.x * 50) + "%";
   die.slot.style.top = (50 + die.y * 50) + "%";
-  die.cube.style.transform = "rotateZ(" + die.yaw + "deg) rotateX(" + die.pitch +
-    "deg) rotateY(" + die.roll + "deg)";
+  die.cube.style.transform = "matrix3d(" + rotationMatrix(die.orientation).join(",") + ")";
 }
 
-function tumbleInBowl(dice) {
+function upwardFace(die) {
+  const matrix = rotationMatrix(die.orientation);
+  const x = matrix[2], y = matrix[6], z = matrix[10];
+  const heights = [z, x, -y, y, -x, -z];
+  return heights.indexOf(Math.max(...heights)) + 1;
+}
+
+function landingCorrection(die, face) {
+  const [x, y, z] = faceNormals[face - 1];
+  const m = rotationMatrix(die.orientation);
+  const nx = m[0] * x + m[4] * y + m[8] * z;
+  const ny = m[1] * x + m[5] * y + m[9] * z;
+  const nz = m[2] * x + m[6] * y + m[10] * z;
+  const length = Math.hypot(ny, nx, 1 + nz);
+  return length < 1e-9 ? [1, 0, 0, 0] : [ny / length, -nx / length, 0, (1 + nz) / length];
+}
+
+function blendLanding(correction, amount) {
+  const [x, y, z, w] = correction;
+  const blend = [x * amount, y * amount, z * amount, 1 + (w - 1) * amount];
+  const length = Math.hypot(...blend);
+  return blend.map((value) => value / length);
+}
+
+function tumbleInBowl(dice, duration, scriptedFaces) {
   const area = view["bowl-dice"].clientWidth;
   const size = dice[0].slot.offsetWidth;
   const dieRadius = Math.min(.31, size / Math.max(area, 1) * Math.SQRT2);
   const limit = .95 - dieRadius;
   const diameter = dieRadius * 1.78;
+  const settleStart = duration * .65;
   dice.forEach(paintDie);
   return new Promise((resolve) => {
     let start;
@@ -273,7 +329,7 @@ function tumbleInBowl(dice) {
       const time = now - start;
       const dt = Math.min(.028, (now - (previous ?? now)) / 1000);
       previous = now;
-      const drag = Math.exp(-(time < 650 ? .48 : 3.1) * dt);
+      const drag = Math.exp(-(time < duration * .36 ? .48 : 3.5) * dt);
       for (const die of dice) {
         die.x += die.vx * dt;
         die.y += die.vy * dt;
@@ -281,50 +337,70 @@ function tumbleInBowl(dice) {
         die.vy *= drag;
         bounceOffRim(die, limit);
       }
-      dice.forEach((die, index) => {
-        for (const other of dice.slice(index + 1)) collideDice(die, other, diameter);
-      });
-      for (const die of dice) {
-        bounceOffRim(die, limit);
-        die.pitch += die.vy * dt * 295;
-        die.roll += die.vx * dt * 295;
-        die.yaw += (die.vx - die.vy) * dt * 45;
-        paintDie(die);
+      for (let index = 0; index < dice.length; index += 1) {
+        for (let next = index + 1; next < dice.length; next += 1) {
+          collideDice(dice[index], dice[next], diameter);
+        }
       }
-      if (time >= 1700) resolve();
+      dice.forEach((die, index) => {
+        bounceOffRim(die, limit);
+        if (time < settleStart) {
+          const speed = Math.hypot(die.vx, die.vy);
+          if (speed > 0) {
+            const angle = speed * dt * 2.6;
+            const scale = Math.sin(angle) / speed;
+            const spin = [die.vy * scale, die.vx * scale, 0, Math.cos(angle)];
+            die.orientation = multiplyRotation(spin, die.orientation);
+          }
+        } else {
+          die.landing ??= {
+            start: die.orientation,
+            correction: landingCorrection(die, scriptedFaces?.[index] ?? upwardFace(die)),
+          };
+          const progress = Math.min(1, (time - settleStart) / (duration - settleStart));
+          const eased = progress * progress * (3 - 2 * progress);
+          die.orientation = multiplyRotation(blendLanding(die.landing.correction, eased), die.landing.start);
+        }
+        paintDie(die);
+      });
+      if (time >= duration) resolve(dice.map(upwardFace));
       else requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
   });
 }
 
-async function settleDice(dice, hand, reducedMotion) {
-  const motions = dice.map((die, index) => {
-    const face = hand.faces[index];
-    const [pitch, roll] = faceAngles[face - 1];
-    const from = die.cube.style.transform;
-    die.pitch = pitch + 360 * Math.round((die.pitch - pitch) / 360);
-    die.roll = roll + 360 * Math.round((die.roll - roll) / 360);
-    paintDie(die);
-    if (reducedMotion || !die.cube.animate) return undefined;
-    return die.cube.animate([{ transform: from }, { transform: die.cube.style.transform }],
-      { duration: 210, easing: "ease-out" }).finished;
-  });
-  await Promise.allSettled(motions);
+async function animateRoll(side, reducedMotion, demoHand) {
+  const label = view[side + "-score"];
+  label.textContent = "擲骰中…";
+  let hand;
+  let dice;
+  if (reducedMotion) {
+    hand = demoHand ?? rollHand();
+    dice = makeRollingDice();
+    dice.forEach((die, index) => {
+      die.orientation = multiplyRotation(landingCorrection(die, hand.faces[index]), die.orientation);
+      paintDie(die);
+    });
+  } else {
+    let duration = 1800;
+    do {
+      dice = makeRollingDice();
+      hand = scoreHand(await tumbleInBowl(dice, duration, demoHand?.faces));
+      if (!hand) {
+        label.textContent = "沒成點，重擲…";
+        await new Promise((resolve) => setTimeout(resolve, 380));
+        duration = 1250;
+      }
+    } while (!hand);
+  }
+
   dice.forEach(({ cube }, index) => {
     cube.removeAttribute("aria-hidden");
     cube.setAttribute("role", "img");
     cube.setAttribute("aria-label", hand.faces[index] + " 點");
   });
-}
-
-async function animateRoll(side, reducedMotion, demoHand) {
-  view[side + "-score"].textContent = "擲骰中…";
-  const dice = makeRollingDice();
-  if (!reducedMotion) await tumbleInBowl(dice);
-  const hand = demoHand ?? rollHand();
-  await settleDice(dice, hand, reducedMotion);
-  view[side + "-score"].textContent = hand.score === Infinity ? "豹子！" : hand.score + " 點";
+  label.textContent = hand.score === Infinity ? "豹子！" : hand.score + " 點";
   return hand;
 }
 
