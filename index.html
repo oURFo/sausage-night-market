@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="./vendor-surprised-cutout.webp">
   <link rel="preload" as="image" href="./vendor-focused-cutout.webp">
   <link rel="preload" as="image" href="./vendor-confident-cutout.webp">
-  <script src="./game.js?v=power-1" defer></script>
+  <script src="./game.js?v=reroll-1" defer></script>
 </head>
 <body>
   <main>
@@ -88,12 +88,12 @@
             <div id="actions" class="actions">
               <button id="pay">付 20 元</button>
               <button id="roll" class="power-roll" hidden>
-                <span>按住擲骰</span><span id="roll-power" aria-hidden="true">16%</span>
+                <span id="roll-label">按住擲骰</span><span id="roll-power" aria-hidden="true">16%</span>
               </button>
               <button id="claim" hidden>拿香腸</button>
               <button id="double" class="secondary" hidden>翻倍再擲</button>
             </div>
-            <details><summary>十八啦怎麼玩？</summary><p>付 20 元開一局，按住擲骰鍵蓄力，放開就擲出。四顆骰擲出一對，取另外兩顆的點數相加。其他骰型重擲，四顆相同是豹子，你擲出豹子當次直接贏。平手或阿伯較大，你就輸。翻倍免付費，輸了會失去這局全部待領香腸。</p></details>
+            <details><summary>十八啦怎麼玩？</summary><p>付 20 元開一局，按住擲骰鍵蓄力，放開就擲出。四顆骰擲出一對，取另外兩顆的點數相加。沒點數時，長按擲骰鍵即可免費重擲。四顆相同是豹子，你擲出豹子當次直接贏。平手或阿伯較大，你就輸。翻倍免付費，輸了會失去這局全部待領香腸。</p></details>
           </div>
         </div>
       </article>

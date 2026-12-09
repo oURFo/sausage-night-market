@@ -3,7 +3,7 @@
 const settings = { cash: 100, supply: 100, fee: 20, price: 30, queueLimit: 8, customerEntry: 650, rackLimit: 8, cookTime: 1500 };
 const byId = (id) => document.getElementById(id);
 const view = Object.fromEntries([
-  "opening", "game", "ending", "start", "restart", "pay", "roll", "roll-power", "claim", "double",
+  "opening", "game", "ending", "start", "restart", "pay", "roll", "roll-label", "roll-power", "claim", "double",
   "supply", "cash", "stock", "sold", "queue", "message", "customers", "download",
   "bowl", "bowl-dice", "player-score", "vendor-score", "shop-status", "vendor-speech", "farewell", "vendor-portrait", "farewell-portrait",
   "rack-sausages", "vendor-grill", "grill-status",
@@ -175,12 +175,8 @@ function scoreHand(faces) {
   return null;
 }
 
-function rollHand() {
-  let hand;
-  do {
-    hand = scoreHand(Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 6)));
-  } while (!hand);
-  return hand;
+function rollFaces() {
+  return Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 6));
 }
 
 const faceNormals = [[0, 0, 1], [1, 0, 0], [0, -1, 0], [0, 1, 0], [-1, 0, 0], [0, 0, -1]];
@@ -375,34 +371,36 @@ function tumbleInBowl(dice, duration, scriptedFaces) {
 async function animateRoll(side, reducedMotion, demoHand, power = .53) {
   const label = view[side + "-score"];
   label.textContent = "擲骰中…";
-  let hand;
+  const scriptedFaces = demoHand?.faces;
+  let duration = 1150 + 1300 * power;
   let dice;
-  if (reducedMotion) {
-    hand = demoHand ?? rollHand();
+  let faces;
+  let hand;
+  do {
     dice = makeRollingDice(power);
-    dice.forEach((die, index) => {
-      die.orientation = multiplyRotation(landingCorrection(die, hand.faces[index]), die.orientation);
-      paintDie(die);
-    });
-  } else {
-    let duration = 1150 + 1300 * power;
-    do {
-      dice = makeRollingDice(power);
-      hand = scoreHand(await tumbleInBowl(dice, duration, demoHand?.faces));
-      if (!hand) {
-        label.textContent = "沒成點，重擲…";
-        await new Promise((resolve) => setTimeout(resolve, 380));
-        duration = 850 + 650 * power;
-      }
-    } while (!hand);
-  }
+    if (reducedMotion) {
+      faces = scriptedFaces ?? rollFaces();
+      dice.forEach((die, index) => {
+        die.orientation = multiplyRotation(landingCorrection(die, faces[index]), die.orientation);
+        paintDie(die);
+      });
+    } else {
+      faces = await tumbleInBowl(dice, duration, scriptedFaces);
+    }
+    hand = scoreHand(faces);
+    if (!hand && side === "vendor" && !reducedMotion) {
+      label.textContent = "沒成點，重擲…";
+      await new Promise((resolve) => setTimeout(resolve, 380));
+      duration = 850 + 650 * power;
+    }
+  } while (!hand && side === "vendor");
 
   dice.forEach(({ cube }, index) => {
     cube.removeAttribute("aria-hidden");
     cube.setAttribute("role", "img");
-    cube.setAttribute("aria-label", hand.faces[index] + " 點");
+    cube.setAttribute("aria-label", faces[index] + " 點");
   });
-  label.textContent = hand.score === Infinity ? "豹子！" : hand.score + " 點";
+  label.textContent = !hand ? "沒點數" : hand.score === Infinity ? "豹子！" : hand.score + " 點";
   return hand;
 }
 
@@ -453,6 +451,7 @@ function prepareRoll(double) {
   state.phase = "waiting-roll";
   state.message = double ? "翻倍已選好，按住蓄力，放開再擲。" : "已付 20 元。按住蓄力，放開擲骰。";
   showPower(startingPower);
+  view["roll-label"].textContent = "按住擲骰";
   clearBowl();
   view["player-score"].textContent = "等你擲骰";
   view["vendor-score"].textContent = "等你先擲";
@@ -472,6 +471,16 @@ async function play(power) {
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const player = await animateRoll("player", reducedMotion, demo ? { faces: [2, 2, 4, 5], score: 9 } : undefined, power);
+  if (!player) {
+    state.phase = "waiting-roll";
+    state.message = "這把沒點數。按住重擲，免再付費。";
+    view["vendor-score"].textContent = "等你重擲";
+    view["roll-label"].textContent = "按住重擲";
+    showPower(startingPower);
+    render();
+    view.roll.focus({ preventScroll: true });
+    return;
+  }
   let won = player.score === Infinity;
   let outcome = "阿伯贏了";
   if (won) {
