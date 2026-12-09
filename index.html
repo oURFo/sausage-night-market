@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#221511">
+  <title>香腸的香腸｜夜市十八啦</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="preload" as="image" href="./vendor-surprised-cutout.webp">
+  <link rel="preload" as="image" href="./vendor-focused-cutout.webp">
+  <link rel="preload" as="image" href="./vendor-confident-cutout.webp">
+  <script src="./game.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div class="lanterns" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1>香腸的<span>香腸</span></h1>
+    </header>
+
+    <section id="opening" class="opening" aria-label="開始遊戲">
+      <img class="stall-art opening-art" src="./vendor-stall-cutout.webp" width="1152" height="768" alt="夜市裡笑著烤香腸的阿伯">
+      <div class="opening-copy">
+        <h2>糟了，烤爐忘在家裡</h2>
+        <p>你到了夜市才發現，烤爐跟夾子都沒帶。桌子架好了，紙袋也準備了，偏偏沒有香腸能賣。這時，隔壁的阿伯敲了敲骰碗。</p>
+        <div class="speech"><strong>阿伯</strong><p>「來啦，十八啦！一局二十塊，贏了送你一根香腸！」</p></div>
+        <button id="start">去找阿伯</button>
+        <button id="start-tutorial" class="secondary">新手教學</button>
+      </div>
+    </section>
+
+    <section id="game" class="game" aria-label="夜市雙攤" hidden>
+      <aside id="tutorial" class="tutorial" aria-labelledby="tutorial-title" hidden>
+        <div>
+          <strong id="tutorial-title">新手教學</strong>
+          <p id="tutorial-step" role="status"></p>
+        </div>
+        <button id="dismiss-tutorial" class="secondary">略過教學</button>
+      </aside>
+      <article class="shop" aria-label="香腸出餐攤">
+        <div class="shop-grid">
+          <div class="serving-scene">
+            <div class="serving-table">
+              <img class="stall-art" src="./low-counter-cutout.webp" width="900" height="241" alt="矮木櫃檯，桌面上放著托盤和紙袋">
+              <div id="serving-stock" class="serving-stock" aria-hidden="true"></div>
+              <span class="price-sign">香腸 <strong>30 元</strong></span>
+            </div>
+            <div id="customers" class="customers" aria-hidden="true"></div>
+            <div id="sale-scene" class="sale-scene" aria-hidden="true" hidden>
+              <i class="sale-sausage"></i>
+              <i class="sale-bag"></i>
+              <span class="sale-payment">$30</span>
+              <img id="departing-customer" class="departing-customer" alt="">
+            </div>
+          </div>
+          <div class="shop-info">
+            <dl class="stats">
+              <div><dt>現金</dt><dd id="cash">NT$100</dd></div>
+              <div><dt>手上庫存</dt><dd><span id="stock">0</span> 根</dd></div>
+              <div><dt>累計售出</dt><dd><span id="sold">0</span> 根</dd></div>
+            </dl>
+            <div class="queue-info"><strong>排隊 <span id="queue">0</span> 人</strong><span id="shop-status" role="status"></span></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="dice-stall" aria-labelledby="vendor-title">
+        <header class="section-heading">
+          <h2 id="vendor-title">阿伯的十八啦</h2>
+          <span>剩 <strong id="supply">100</strong> 根</span>
+        </header>
+        <div class="vendor-scene">
+          <div class="counter">
+            <div class="vendor-talk">
+              <img id="vendor-portrait" class="stall-art vendor-art" src="./vendor-stall-cutout.webp" width="1152" height="768" alt="阿伯拿著夾子守在香腸烤架前">
+              <div class="speech"><strong>阿伯</strong><p id="vendor-speech" role="status"></p></div>
+            </div>
+            <div id="vendor-grill" class="grill small rack" aria-hidden="true"><div id="rack-sausages"></div></div>
+            <p id="grill-status" class="grill-status"></p>
+          </div>
+          <div class="play-area">
+            <div class="table">
+              <div class="hand"><span>你 <strong id="player-score">尚未擲骰</strong></span></div>
+              <div class="hand"><span>阿伯 <strong id="vendor-score">尚未擲骰</strong></span></div>
+              <div id="bowl" class="bowl" aria-label="十八啦骰碗"><div id="bowl-dice" class="dice"></div></div>
+            </div>
+            <p id="message" class="message" role="status"></p>
+            <div id="actions" class="actions">
+              <button id="pay">付 20 元</button>
+              <button id="roll" hidden>擲骰</button>
+              <button id="claim" hidden>拿香腸</button>
+              <button id="double" class="secondary" hidden>翻倍再擲</button>
+            </div>
+            <details><summary>十八啦怎麼玩？</summary><p>付 20 元開一局，再按「擲骰」把骰子丟進碗裡。四顆骰擲出一對，取另外兩顆的點數相加。其他骰型重擲，四顆相同是豹子，你擲出豹子當次直接贏。平手或阿伯較大，你就輸。翻倍免付費，輸了會失去這局全部待領香腸。</p></details>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section id="ending" class="ending" aria-label="遊戲結算" hidden>
+      <div id="score-card" class="score-card" role="img"></div>
+      <div class="farewell">
+        <img id="farewell-portrait" src="./vendor-stall-cutout.webp" width="70" height="70" alt="阿伯">
+        <div class="speech"><strong>阿伯</strong><p id="farewell"></p></div>
+      </div>
+      <div class="actions">
+        <button id="download">下載成績圖</button>
+        <button id="restart" class="secondary">再玩一次</button>
+      </div>
+      <p id="download-status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
+
