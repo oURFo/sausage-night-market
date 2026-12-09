@@ -551,3 +551,41 @@ details p { margin-bottom: 0; line-height: 1.6; }
   .serving-scene { height: clamp(6rem, 29svh, 9rem); }
   .dice-stall { padding: .18rem 0 0 .5rem; border-top: 0; border-left: 1px solid #a16c4b66; }
 }
+.bowl {
+  position: relative;
+  width: min(87%, 12rem);
+  aspect-ratio: 1;
+  min-height: 0;
+  border: .4rem solid #e8d0b5;
+  background: radial-gradient(circle, #dbb694 0 34%, #bf926a 55%, #a57452 75%, #efd4b7 98%);
+  box-shadow: inset 0 0 .45rem #4e31196b, 0 .25rem 0 -.09rem #92644d;
+  perspective: 650px;
+}
+.bowl .dice {
+  position: absolute;
+  inset: 5%;
+  width: auto;
+  display: block;
+  --die-size: clamp(1.05rem, 3.4vw, 1.75rem);
+}
+.bowl .die-slot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  filter: none;
+}
+.bowl .die-cube { filter: none; }
+@media (max-width: 40rem), (orientation: landscape) and (max-height: 31rem) and (max-width: 60rem) {
+  .play-area .table { grid-template: 1fr 1fr / minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; }
+  .table .hand { grid-column: 2; }
+  .table .hand + .hand { grid-row: 2; border-left: 0; }
+  .table .hand:first-child { grid-row: 1; }
+  .bowl {
+    grid-area: 1 / 1 / span 2;
+    width: min(100%, 6.2rem);
+    border-width: .25rem;
+  }
+  .bowl .dice { --die-size: clamp(.68rem, 3.4vw, .95rem); }
+}
+@media (max-width: 40rem) and (max-height: 590px) and (orientation: portrait) {
+  .bowl { width: min(100%, 4.4rem); }
+}

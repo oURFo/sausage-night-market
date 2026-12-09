@@ -77,7 +77,7 @@ function newGame(tutorial = false) {
   view.ending.hidden = true;
   view.game.hidden = false;
   view["download-status"].textContent = "";
-  showBowl();
+  clearBowl();
   say("welcome");
   view["player-score"].textContent = "尚未擲骰";
   view["vendor-score"].textContent = "尚未擲骰";
@@ -190,47 +190,142 @@ function makeFace(face) {
   return side;
 }
 
-function showBowl(hand, duration = 0) {
-  const bowlDice = view["bowl-dice"];
-  bowlDice.replaceChildren();
-  if (!hand) return;
-  hand.faces.forEach((face, index) => {
+function clearBowl() {
+  view["bowl-dice"].replaceChildren();
+}
+
+function makeRollingDice() {
+  clearBowl();
+  return Array.from({ length: 4 }, (_, index) => {
     const slot = document.createElement("span");
     const cube = document.createElement("span");
     slot.className = "die-slot";
     cube.className = "die-cube";
-    const [x, y] = faceAngles[face - 1];
-    const rotation = (a, b, c) => "rotateX(" + a + "deg) rotateY(" + b + "deg) rotateZ(" + c + "deg)";
-    const trim = index % 2 ? 8 : -8;
-    const final = rotation(x, y, 0);
-    cube.style.transform = final;
-    cube.setAttribute("role", "img");
-    cube.setAttribute("aria-label", face + " 點");
+    cube.setAttribute("aria-hidden", "true");
     cube.append(...[1, 2, 3, 4, 5, 6].map(makeFace));
     slot.append(cube);
-    bowlDice.append(slot);
-    if (duration > 0 && cube.animate) {
-      const spin = index % 2 ? 1 : -1;
-      cube.animate([
-        { transform: "translateY(-18px) " + rotation(x + 720 * spin, y + 540, trim) },
-        { transform: "translateY(4px) " + rotation(x + 340 * spin, y + 290, -trim), offset: 0.58 },
-        { transform: "translateY(-6px) " + rotation(x + 98 * spin, y + 100, trim), offset: 0.78 },
-        { transform: final },
-      ], { duration, easing: "ease-out" });
-    }
+    view["bowl-dice"].append(slot);
+
+    const angle = index * Math.PI / 2 + .4 + Math.random() * .3;
+    const heading = angle + .8 + Math.random() * .7;
+    const speed = 2.6 + Math.random() * 1.8;
+    return {
+      slot, cube, x: .36 * Math.cos(angle), y: .36 * Math.sin(angle),
+      vx: speed * Math.cos(heading), vy: speed * Math.sin(heading),
+      pitch: Math.random() * 360, roll: Math.random() * 360, yaw: Math.random() * 360,
+    };
   });
 }
 
-function animateRoll(side, delay, reducedMotion, hand = rollHand()) {
-  view[side + "-score"].textContent = "擲骰中…";
-  showBowl(reducedMotion ? undefined : hand, delay);
+function collideDice(first, second, diameter) {
+  const dx = second.x - first.x;
+  const dy = second.y - first.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance >= diameter) return;
+  const nx = distance ? dx / distance : 1;
+  const ny = distance ? dy / distance : 0;
+  const push = (diameter - distance) / 2;
+  first.x -= nx * push;
+  first.y -= ny * push;
+  second.x += nx * push;
+  second.y += ny * push;
+  const speed = (second.vx - first.vx) * nx + (second.vy - first.vy) * ny;
+  if (speed >= 0) return;
+  const impulse = speed * .86;
+  first.vx += impulse * nx;
+  first.vy += impulse * ny;
+  second.vx -= impulse * nx;
+  second.vy -= impulse * ny;
+}
+
+function bounceOffRim(die, limit) {
+  const distance = Math.hypot(die.x, die.y);
+  if (distance <= limit) return;
+  const nx = die.x / distance;
+  const ny = die.y / distance;
+  die.x = nx * limit;
+  die.y = ny * limit;
+  const outward = die.vx * nx + die.vy * ny;
+  if (outward <= 0) return;
+  die.vx -= 1.82 * outward * nx;
+  die.vy -= 1.82 * outward * ny;
+}
+
+function paintDie(die) {
+  die.slot.style.left = (50 + die.x * 50) + "%";
+  die.slot.style.top = (50 + die.y * 50) + "%";
+  die.cube.style.transform = "rotateZ(" + die.yaw + "deg) rotateX(" + die.pitch +
+    "deg) rotateY(" + die.roll + "deg)";
+}
+
+function tumbleInBowl(dice) {
+  const area = view["bowl-dice"].clientWidth;
+  const size = dice[0].slot.offsetWidth;
+  const dieRadius = Math.min(.31, size / Math.max(area, 1) * Math.SQRT2);
+  const limit = .95 - dieRadius;
+  const diameter = dieRadius * 1.78;
+  dice.forEach(paintDie);
   return new Promise((resolve) => {
-    setTimeout(() => {
-      if (reducedMotion) showBowl(hand);
-      view[side + "-score"].textContent = hand.score === Infinity ? "豹子！" : hand.score + " 點";
-      resolve(hand);
-    }, delay);
+    let start;
+    let previous;
+    function frame(now) {
+      start ??= now;
+      const time = now - start;
+      const dt = Math.min(.028, (now - (previous ?? now)) / 1000);
+      previous = now;
+      const drag = Math.exp(-(time < 650 ? .48 : 3.1) * dt);
+      for (const die of dice) {
+        die.x += die.vx * dt;
+        die.y += die.vy * dt;
+        die.vx *= drag;
+        die.vy *= drag;
+        bounceOffRim(die, limit);
+      }
+      dice.forEach((die, index) => {
+        for (const other of dice.slice(index + 1)) collideDice(die, other, diameter);
+      });
+      for (const die of dice) {
+        bounceOffRim(die, limit);
+        die.pitch += die.vy * dt * 295;
+        die.roll += die.vx * dt * 295;
+        die.yaw += (die.vx - die.vy) * dt * 45;
+        paintDie(die);
+      }
+      if (time >= 1700) resolve();
+      else requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   });
+}
+
+async function settleDice(dice, hand, reducedMotion) {
+  const motions = dice.map((die, index) => {
+    const face = hand.faces[index];
+    const [pitch, roll] = faceAngles[face - 1];
+    const from = die.cube.style.transform;
+    die.pitch = pitch + 360 * Math.round((die.pitch - pitch) / 360);
+    die.roll = roll + 360 * Math.round((die.roll - roll) / 360);
+    paintDie(die);
+    if (reducedMotion || !die.cube.animate) return undefined;
+    return die.cube.animate([{ transform: from }, { transform: die.cube.style.transform }],
+      { duration: 210, easing: "ease-out" }).finished;
+  });
+  await Promise.allSettled(motions);
+  dice.forEach(({ cube }, index) => {
+    cube.removeAttribute("aria-hidden");
+    cube.setAttribute("role", "img");
+    cube.setAttribute("aria-label", hand.faces[index] + " 點");
+  });
+}
+
+async function animateRoll(side, reducedMotion, demoHand) {
+  view[side + "-score"].textContent = "擲骰中…";
+  const dice = makeRollingDice();
+  if (!reducedMotion) await tumbleInBowl(dice);
+  const hand = demoHand ?? rollHand();
+  await settleDice(dice, hand, reducedMotion);
+  view[side + "-score"].textContent = hand.score === Infinity ? "豹子！" : hand.score + " 點";
+  return hand;
 }
 
 function prepareRoll(double) {
@@ -243,7 +338,7 @@ function prepareRoll(double) {
 
   state.phase = "waiting-roll";
   state.message = double ? "翻倍已選好，按「擲骰」再拚一把。" : "已付 20 元，按「擲骰」開始。";
-  showBowl();
+  clearBowl();
   view["player-score"].textContent = "等你擲骰";
   view["vendor-score"].textContent = "等你先擲";
   render();
@@ -261,8 +356,7 @@ async function play() {
   render();
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const delay = reducedMotion ? 220 : 680;
-  const player = await animateRoll("player", delay, reducedMotion, demo ? { faces: [2, 2, 4, 5], score: 9 } : undefined);
+  const player = await animateRoll("player", reducedMotion, demo ? { faces: [2, 2, 4, 5], score: 9 } : undefined);
   let won = player.score === Infinity;
   let outcome = "阿伯贏了";
   if (won) {
@@ -274,7 +368,7 @@ async function play() {
     state.message = "換阿伯擲骰。";
     render();
     showVendor("focused");
-    const vendor = await animateRoll("vendor", delay, reducedMotion, demo ? { faces: [1, 1, 3, 4], score: 7 } : undefined);
+    const vendor = await animateRoll("vendor", reducedMotion, demo ? { faces: [1, 1, 3, 4], score: 7 } : undefined);
     won = player.score > vendor.score;
     if (player.score === vendor.score) outcome = "平手";
   }
