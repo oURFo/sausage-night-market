@@ -428,3 +428,126 @@ details p { margin-bottom: 0; line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) {
   .sale-scene > * { animation-duration: 1ms !important; }
 }
+@media (max-width: 40rem), (orientation: landscape) and (max-height: 31rem) and (max-width: 60rem) {
+  main:has(.game:not([hidden])) {
+    width: calc(100% - 1rem);
+    padding-bottom: .35rem;
+  }
+  main:has(.game:not([hidden])) .masthead { padding: .28rem 0 .4rem; }
+  main:has(.game:not([hidden])) .masthead h1 { margin: 0; font-size: 1.65rem; }
+  main:has(.game:not([hidden])) .lanterns { display: none; }
+
+  .opening-art { max-height: 27svh; }
+  .opening h2 { margin-top: .55rem; }
+  .opening p { margin-bottom: .65rem; }
+  .game { gap: .42rem; }
+  .tutorial { position: static; gap: .35rem; padding: .35rem .5rem; }
+  .tutorial p { margin-top: .08rem; font-size: .83rem; line-height: 1.35; }
+  .tutorial button { min-height: 44px; padding-inline: .45rem; font-size: .78rem; }
+
+  .shop-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: .5rem;
+  }
+  .serving-scene {
+    width: 100%;
+    height: clamp(6.25rem, 20svh, 9rem);
+    aspect-ratio: auto;
+  }
+  .stats { gap: .08rem; margin: 0; padding-bottom: .25rem; }
+  .stats div { padding: .12rem .05rem; }
+  .stats dt { font-size: .7rem; white-space: nowrap; }
+  .stats dd { margin-top: .1rem; font-size: .84rem; white-space: nowrap; }
+  .queue-info { gap: .13rem .3rem; margin-top: .25rem; font-size: .76rem; line-height: 1.35; }
+  .price-sign { padding: .15em .42em; font-size: .69rem; }
+
+  .dice-stall { padding-top: .4rem; }
+  .section-heading { margin-bottom: .25rem; }
+  .section-heading h2 { font-size: 1.08rem; }
+  .section-heading > span { font-size: .8rem; }
+  .vendor-scene {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    grid-template-rows: minmax(4.5rem, auto) auto minmax(0, 1fr);
+    column-gap: .52rem;
+    row-gap: .28rem;
+  }
+  .vendor-scene .counter, .vendor-scene .vendor-talk { display: contents; }
+  .counter:has(.rack.cooking)::after { content: none; }
+  .vendor-talk .vendor-art {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: clamp(4.5rem, 14svh, 6rem);
+    max-width: 9.5rem;
+    margin: 0;
+    justify-self: center;
+    align-self: center;
+  }
+  .vendor-talk .speech {
+    grid-area: 1 / 2;
+    align-self: center;
+    margin: 0;
+    padding: .28rem .43rem;
+    font-size: .78rem;
+    line-height: 1.35;
+  }
+  .vendor-talk .speech strong { font-size: .75rem; }
+  .vendor-talk .speech::before { top: .86rem; }
+  .vendor-scene .rack {
+    grid-area: 2 / 1;
+    align-self: center;
+    width: 95%;
+    height: 2.6rem;
+    border-width: .23rem;
+  }
+  .rack #rack-sausages { gap: .02rem .14rem; }
+  .rack i { height: .86rem; }
+  .grill-status {
+    grid-area: 3 / 1;
+    margin: 0;
+    padding: 0 .18rem;
+    font-size: .72rem;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .play-area { grid-area: 2 / 2 / 4; }
+  .play-area .table { min-height: 0; gap: .22rem .16rem; padding: 0; }
+  .hand, .hand strong { font-size: .76rem; line-height: 1.24; }
+  .hand span { gap: .1rem; }
+  .bowl { width: 94%; min-height: 2.85rem; border-width: .25rem; }
+  .bowl .dice { --die-size: clamp(.9rem, 4.5vw, 1.42rem); }
+  .play-area .message { min-height: 2.5em; margin: .34rem 0 .22rem; font-size: .77rem; line-height: 1.3; }
+  .play-area .actions { gap: .25rem; }
+  .play-area .actions > button { flex: 1 1 0; padding: .25rem .2rem; font-size: .8rem; }
+  .play-area details { margin-top: .28rem; font-size: .76rem; }
+  .play-area details[open] p {
+    position: fixed;
+    z-index: 6;
+    inset: auto .5rem .55rem;
+    max-height: 45svh;
+    overflow: auto;
+    margin: 0;
+    padding: .65rem .8rem;
+    border: 1px solid #a46a45;
+    border-radius: .55rem;
+    background: #362118;
+  }
+  .play-area details[open] summary { position: relative; z-index: 7; }
+}
+@media (max-width: 40rem) and (max-height: 590px) {
+  main:has(.game:not([hidden])) { padding-bottom: 0; }
+  main:has(.game:not([hidden])) .masthead { display: none; }
+  .game { gap: .28rem; padding-top: .22rem; }
+  .serving-scene { height: 4.7rem; }
+  .vendor-scene { grid-template-rows: minmax(3rem, auto) auto minmax(0, 1fr); }
+  .vendor-talk .vendor-art { height: 3rem; }
+  .vendor-talk .speech { padding-block: .15rem; }
+  .bowl { min-height: 2.5rem; }
+}
+@media (orientation: landscape) and (max-height: 31rem) and (max-width: 60rem) {
+  main:has(.game:not([hidden])) .masthead { display: none; }
+  .game { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: .55rem; padding-top: .3rem; }
+  .game .tutorial { grid-column: 1 / -1; }
+  .shop-grid { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+  .serving-scene { height: clamp(6rem, 29svh, 9rem); }
+  .dice-stall { padding: .18rem 0 0 .5rem; border-top: 0; border-left: 1px solid #a16c4b66; }
+}
