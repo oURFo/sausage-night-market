@@ -589,3 +589,25 @@ details p { margin-bottom: 0; line-height: 1.6; }
 @media (max-width: 40rem) and (max-height: 590px) and (orientation: portrait) {
   .bowl { width: min(100%, 4.4rem); }
 }
+.power-roll {
+  --roll-power: 16%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  background: linear-gradient(90deg, #ffc271 var(--roll-power), #e99155 var(--roll-power));
+}
+.power-roll:not(:disabled):hover,
+.power-roll[data-charging="true"]:not(:disabled) {
+  background: linear-gradient(90deg, #ffd481 var(--roll-power), #e99155 var(--roll-power));
+}
+.power-roll #roll-power {
+  padding: .12em .35em;
+  border-radius: .28rem;
+  background: #331a138f;
+  color: #fff4df;
+  font-variant-numeric: tabular-nums;
+}

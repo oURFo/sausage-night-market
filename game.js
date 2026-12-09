@@ -3,7 +3,7 @@
 const settings = { cash: 100, supply: 100, fee: 20, price: 30, queueLimit: 8, customerEntry: 650, rackLimit: 8, cookTime: 1500 };
 const byId = (id) => document.getElementById(id);
 const view = Object.fromEntries([
-  "opening", "game", "ending", "start", "restart", "pay", "roll", "claim", "double",
+  "opening", "game", "ending", "start", "restart", "pay", "roll", "roll-power", "claim", "double",
   "supply", "cash", "stock", "sold", "queue", "message", "customers", "download",
   "bowl", "bowl-dice", "player-score", "vendor-score", "shop-status", "vendor-speech", "farewell", "vendor-portrait", "farewell-portrait",
   "rack-sausages", "vendor-grill", "grill-status",
@@ -14,6 +14,8 @@ let state;
 let customerTimer;
 let lastTick;
 let scoreImage;
+let rollCharge;
+const startingPower = .16;
 
 const dialogue = {
   welcome: ["少年欸，來擲一把啦！贏了香腸給你。", "來喔，二十塊一把，骰碗在這裡。"],
@@ -200,7 +202,7 @@ function clearBowl() {
   view["bowl-dice"].replaceChildren();
 }
 
-function makeRollingDice() {
+function makeRollingDice(power) {
   clearBowl();
   return Array.from({ length: 4 }, (_, index) => {
     const slot = document.createElement("span");
@@ -214,7 +216,7 @@ function makeRollingDice() {
 
     const angle = index * Math.PI / 2 + .4 + Math.random() * .3;
     const heading = angle + .8 + Math.random() * .7;
-    const speed = 2.6 + Math.random() * 1.8;
+    const speed = (2.6 + Math.random() * 1.8) * (.58 + .97 * power);
     return {
       slot, cube, x: .36 * Math.cos(angle), y: .36 * Math.sin(angle),
       vx: speed * Math.cos(heading), vy: speed * Math.sin(heading),
@@ -370,27 +372,27 @@ function tumbleInBowl(dice, duration, scriptedFaces) {
   });
 }
 
-async function animateRoll(side, reducedMotion, demoHand) {
+async function animateRoll(side, reducedMotion, demoHand, power = .53) {
   const label = view[side + "-score"];
   label.textContent = "擲骰中…";
   let hand;
   let dice;
   if (reducedMotion) {
     hand = demoHand ?? rollHand();
-    dice = makeRollingDice();
+    dice = makeRollingDice(power);
     dice.forEach((die, index) => {
       die.orientation = multiplyRotation(landingCorrection(die, hand.faces[index]), die.orientation);
       paintDie(die);
     });
   } else {
-    let duration = 1800;
+    let duration = 1150 + 1300 * power;
     do {
-      dice = makeRollingDice();
+      dice = makeRollingDice(power);
       hand = scoreHand(await tumbleInBowl(dice, duration, demoHand?.faces));
       if (!hand) {
         label.textContent = "沒成點，重擲…";
         await new Promise((resolve) => setTimeout(resolve, 380));
-        duration = 1250;
+        duration = 850 + 650 * power;
       }
     } while (!hand);
   }
@@ -404,6 +406,42 @@ async function animateRoll(side, reducedMotion, demoHand) {
   return hand;
 }
 
+function showPower(power) {
+  const value = Math.round(power * 100) + "%";
+  view.roll.style.setProperty("--roll-power", value);
+  if (view["roll-power"].textContent !== value) view["roll-power"].textContent = value;
+}
+
+function chargePower(elapsed) {
+  const cycle = (elapsed / 1550 + startingPower / 2) % 1;
+  return 1 - Math.abs(1 - cycle * 2);
+}
+
+function beginCharge(input) {
+  if (state.phase !== "waiting-roll" || rollCharge) return false;
+  const charge = { input, start: performance.now() };
+  rollCharge = charge;
+  view.roll.dataset.charging = "true";
+  function update(now) {
+    if (rollCharge !== charge) return;
+    showPower(chargePower(now - charge.start));
+    charge.frame = requestAnimationFrame(update);
+  }
+  charge.frame = requestAnimationFrame(update);
+  return true;
+}
+
+function endCharge(input, release) {
+  if (!rollCharge || rollCharge.input !== input) return;
+  const charge = rollCharge;
+  rollCharge = undefined;
+  cancelAnimationFrame(charge.frame);
+  delete view.roll.dataset.charging;
+  const power = release ? chargePower(performance.now() - charge.start) : startingPower;
+  showPower(power);
+  if (release) play(power);
+}
+
 function prepareRoll(double) {
   if (double) {
     if (state.phase !== "offer" || state.reward >= state.supply) return;
@@ -413,7 +451,8 @@ function prepareRoll(double) {
   }
 
   state.phase = "waiting-roll";
-  state.message = double ? "翻倍已選好，按「擲骰」再拚一把。" : "已付 20 元，按「擲骰」開始。";
+  state.message = double ? "翻倍已選好，按住蓄力，放開再擲。" : "已付 20 元。按住蓄力，放開擲骰。";
+  showPower(startingPower);
   clearBowl();
   view["player-score"].textContent = "等你擲骰";
   view["vendor-score"].textContent = "等你先擲";
@@ -421,18 +460,18 @@ function prepareRoll(double) {
   view.roll.focus();
 }
 
-async function play() {
+async function play(power) {
   if (state.phase !== "waiting-roll") return;
   const double = state.reward > 0;
   const demo = state.tutorial && !state.demoUsed;
   state.demoUsed = true;
   state.phase = "rolling";
-  state.message = "輪到你擲骰。";
+  state.message = "你以 " + Math.round(power * 100) + "% 力道擲骰。";
   view["vendor-score"].textContent = "等你擲完";
   render();
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const player = await animateRoll("player", reducedMotion, demo ? { faces: [2, 2, 4, 5], score: 9 } : undefined);
+  const player = await animateRoll("player", reducedMotion, demo ? { faces: [2, 2, 4, 5], score: 9 } : undefined, power);
   let won = player.score === Infinity;
   let outcome = "阿伯贏了";
   if (won) {
@@ -599,7 +638,7 @@ function renderTutorial() {
 
   const prompts = {
     ready: "按「付 20 元」開局。示範局會帶你看一次怎麼贏香腸。",
-    "waiting-roll": "按「擲骰」。擲出一對時，另外兩顆相加就是點數。",
+    "waiting-roll": "按住蓄力，放開擲骰。一對以外的兩顆相加。",
     rolling: "比阿伯大才贏。平手算輸，擲出豹子直接贏。",
     offer: "領香腸可補貨。翻倍輸了，這串獎勵就沒了。",
     collecting: "看香腸從烤架送到櫃檯。熟香腸不夠時，阿伯會再補烤。",
@@ -709,7 +748,31 @@ view["dismiss-tutorial"].addEventListener("click", () => {
   renderTutorial();
 });
 view.pay.addEventListener("click", () => prepareRoll(false));
-view.roll.addEventListener("click", play);
+view.roll.addEventListener("pointerdown", (event) => {
+  if (!event.isPrimary || event.button !== 0 || !beginCharge(event.pointerId)) return;
+  view.roll.setPointerCapture(event.pointerId);
+});
+view.roll.addEventListener("pointerup", (event) => endCharge(event.pointerId, true));
+view.roll.addEventListener("contextmenu", (event) => event.preventDefault());
+for (const event of ["pointercancel", "lostpointercapture"]) {
+  view.roll.addEventListener(event, (pointer) => endCharge(pointer.pointerId, false));
+}
+view.roll.addEventListener("keydown", (event) => {
+  if (event.key !== " " && event.key !== "Enter") return;
+  event.preventDefault();
+  if (!event.repeat) beginCharge(event.key);
+});
+view.roll.addEventListener("keyup", (event) => {
+  if (event.key !== " " && event.key !== "Enter") return;
+  event.preventDefault();
+  endCharge(event.key, true);
+});
+view.roll.addEventListener("blur", () => {
+  if (rollCharge) endCharge(rollCharge.input, false);
+});
+view.roll.addEventListener("click", (event) => {
+  if (event.detail === 0 && !rollCharge) play(startingPower);
+});
 view.double.addEventListener("click", () => prepareRoll(true));
 view.claim.addEventListener("click", claim);
 document.addEventListener("visibilitychange", () => { lastTick = performance.now(); });
